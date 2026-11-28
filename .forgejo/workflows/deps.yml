@@ -39,7 +39,7 @@ jobs:
         with:
           token: ${{ steps.jwt.outputs.jwt }}
       # The published release, as users run it; deps bumps this pin itself after each release.
-      - uses: https://git.jakob-moeller.cloud/jakobmoellerdev/deps@a5f74e601e82dc6d693504ec39a20e309bc5fc43 # v0.18.2
+      - uses: https://git.jakob-moeller.cloud/jakobmoellerdev/deps@cf551b3c460a904f3f626b9d5c9c5654f7d13e35 # v0.19.0
         with:
           token: ${{ steps.jwt.outputs.jwt }}
           signing-key: ${{ secrets.DEPS_SIGNING_KEY }}

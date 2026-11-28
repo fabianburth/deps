@@ -2,28 +2,28 @@
 class Deps < Formula
   desc "Renovate-style dependency update pull requests from one static binary"
   homepage "https://git.jakob-moeller.cloud/jakobmoellerdev/deps"
-  version "0.18.2"
+  version "0.19.0"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
-      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_darwin_arm64.tar.xz"
-      sha256 "240e04ed084ba115859aca4a22143e4d3c962e4bee3457415ab5b15cc5b68d69"
+      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_darwin_arm64.tar.xz"
+      sha256 "2c196697a0598b2491c0337f96fc31dc9296be1bb288a396b6acc858d7763d67"
     end
     on_intel do
-      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_darwin_amd64.tar.xz"
-      sha256 "5d626115c254aeec9d8f999cb184ad56dc811b57baaa3f06e1fe33a4da869afa"
+      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_darwin_amd64.tar.xz"
+      sha256 "b1918dbc50a8c8952220fc7977b11581ec582ba7757b8292201fd20bd70448fb"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_linux_arm64.tar.xz"
-      sha256 "581901d53b1a94eb46cb9efd359b9792c08b6dbbb8434c902859b160677e457b"
+      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_linux_arm64.tar.xz"
+      sha256 "493354df081780aef0aa07a3672bbb2cb6837c3fe19c6d8a67cca9a06b448649"
     end
     on_intel do
-      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_linux_amd64.tar.xz"
-      sha256 "4135b5e3406b63023dcc1d40a455a881a68cd2b6ffe6483158c343ae6e58cb7f"
+      url "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_linux_amd64.tar.xz"
+      sha256 "5e6f9b194cf45314214e1251f49f5c55147cb239e32a8ac7002de00fbe47e8da"
     end
   end
 

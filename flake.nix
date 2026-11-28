@@ -8,23 +8,23 @@
     let
       # The release binaries per Nix system. deps' nix manager moves the urls, hashes and the
       # version to each new release in one pull request.
-      version = "0.18.2";
+      version = "0.19.0";
       downloads = {
         x86_64-linux = {
-          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_linux_amd64.tar.xz";
-          hash = "sha256-QTW140BrYwI9zB1ApFWogaaM0rb/5kgxWMNDrm5Yy38=";
+          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_linux_amd64.tar.xz";
+          hash = "sha256-Xm+bGUz0UxQhThJR9J9cVRR8sjnjKorHAC3gD75H6No=";
         };
         aarch64-linux = {
-          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_linux_arm64.tar.xz";
-          hash = "sha256-WBkB1TsalOtGy579NZuXksCLbbu4Q0yQKFmxYGd+RXs=";
+          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_linux_arm64.tar.xz";
+          hash = "sha256-STNU3wgXgK7wqgejZyu7LLaDfD/hnG2KZ8ypoGtEhkk=";
         };
         x86_64-darwin = {
-          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_darwin_amd64.tar.xz";
-          hash = "sha256-XWJhFcJUruydj5mcsYStVtyBG1e6qj8G4f4zpNqGmvo=";
+          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_darwin_amd64.tar.xz";
+          hash = "sha256-sZGNvFCoyJUiIPx5d7EVgexYK6d1e4KSIB/SC9cESPs=";
         };
         aarch64-darwin = {
-          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.18.2/deps_darwin_arm64.tar.xz";
-          hash = "sha256-JA4E7QhLoRWFmspKIhQ+TTyWLkvuNFdBWrWxXMW2jWk=";
+          url = "https://git.jakob-moeller.cloud/jakobmoellerdev/deps/releases/download/v0.19.0/deps_darwin_arm64.tar.xz";
+          hash = "sha256-LBlml6BZiySRwDN/lvwx3JKWvhuyiKOWtqzIWNd2PWc=";
         };
       };
       systems = builtins.attrNames downloads;
