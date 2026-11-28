@@ -49,7 +49,7 @@ func TestRunPRTemplates(t *testing.T) {
 		t.Errorf("commit messages = %q", g.messages)
 	}
 	body := pc.bodies[0]
-	if !strings.HasPrefix(body, "Hello from a/x.\n\n| File |") || !strings.Contains(body, "\n1 dependency, major\n\n---\n\n"+rebaseCheckbox+"\n") {
+	if !strings.HasPrefix(body, "Hello from a/x.\n\n| Dependency | File |") || !strings.Contains(body, "\n1 dependency, major\n\n---\n\n"+rebaseCheckbox+"\n") {
 		t.Errorf("body:\n%s", body)
 	}
 }

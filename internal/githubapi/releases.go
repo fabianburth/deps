@@ -486,11 +486,12 @@ func (c *Client) forget(key string, e *assetEntry) {
 // Note is a release with its notes, for pull request bodies.
 type Note struct {
 	Tag, URL, Body    string
+	Name              string // the release's title, "" when it has none
 	Draft, Prerelease bool
 }
 
 const notesQuery = `query($owner:String!,$name:String!,$first:Int!){repository(owner:$owner,name:$name){` +
-	`releases(first:$first,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName url description isDraft isPrerelease}}}}`
+	`releases(first:$first,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName url name description isDraft isPrerelease}}}}`
 
 // Notes calls each for the newest first releases of r (drafts included), newest first, with
 // their bodies: one GraphQL query when a token for r's host is known, else one REST page that
@@ -515,6 +516,7 @@ func (c *Client) graphqlNotes(ctx context.Context, r Repo, first int, each func(
 				Nodes []struct {
 					TagName      string `json:"tagName"`
 					URL          string `json:"url"`
+					Name         string `json:"name"`
 					Description  string `json:"description"`
 					IsDraft      bool   `json:"isDraft"`
 					IsPrerelease bool   `json:"isPrerelease"`
@@ -529,7 +531,7 @@ func (c *Client) graphqlNotes(ctx context.Context, r Repo, first int, each func(
 		return fmt.Errorf("repository: %w", ErrNotFound)
 	}
 	for _, n := range data.Repository.Releases.Nodes {
-		each(Note{Tag: n.TagName, URL: n.URL, Body: n.Description, Draft: n.IsDraft, Prerelease: n.IsPrerelease})
+		each(Note{Tag: n.TagName, URL: n.URL, Name: n.Name, Body: n.Description, Draft: n.IsDraft, Prerelease: n.IsPrerelease})
 	}
 	return nil
 }
@@ -550,6 +552,7 @@ func decodeNotes(body io.Reader, each func(Note)) error {
 		var raw struct {
 			TagName    string `json:"tag_name"`
 			HTMLURL    string `json:"html_url"`
+			Name       string `json:"name"`
 			Body       string `json:"body"`
 			Draft      bool   `json:"draft"`
 			Prerelease bool   `json:"prerelease"`
@@ -557,7 +560,7 @@ func decodeNotes(body io.Reader, each func(Note)) error {
 		if err := json.UnmarshalDecode(dec, &raw); err != nil {
 			return fmt.Errorf("malformed response: %w", err)
 		}
-		each(Note{Tag: raw.TagName, URL: raw.HTMLURL, Body: raw.Body, Draft: raw.Draft, Prerelease: raw.Prerelease})
+		each(Note{Tag: raw.TagName, URL: raw.HTMLURL, Name: raw.Name, Body: raw.Body, Draft: raw.Draft, Prerelease: raw.Prerelease})
 	}
 	return nil
 }

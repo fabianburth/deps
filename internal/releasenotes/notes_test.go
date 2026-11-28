@@ -476,7 +476,7 @@ func (f *forge) graphql(w http.ResponseWriter, r *http.Request) {
 	}
 	nodes := make([]map[string]any, len(rels))
 	for i, rel := range rels {
-		nodes[i] = map[string]any{"tagName": rel["tag_name"], "url": rel["html_url"], "description": rel["body"], "isDraft": rel["draft"] == true, "isPrerelease": rel["prerelease"] == true}
+		nodes[i] = map[string]any{"tagName": rel["tag_name"], "url": rel["html_url"], "name": rel["name"], "description": rel["body"], "isDraft": rel["draft"] == true, "isPrerelease": rel["prerelease"] == true}
 	}
 	_ = json.MarshalWrite(w, map[string]any{"data": map[string]any{"repository": map[string]any{"releases": map[string]any{"nodes": nodes}}}})
 }
@@ -501,9 +501,9 @@ func TestSection(t *testing.T) {
 	f := newForge(t)
 	f.rels["/repos/actions/checkout"] = []map[string]any{
 		rel("v7.1.0", "too new"),
-		rel("v7.0.1", "fix #1 by @alice"),
+		rel("v7.0.1", "fix #1 by @alice", "name", "Patch release"),
 		rel("v8.0.0-rc.1", "prerelease", "prerelease", true),
-		rel("v7.0.0", "major\r\n"),
+		rel("v7.0.0", "major\r\n", "name", "v7.0.0"), // a name that only repeats the tag is left out
 		rel("v6.1.0", "backport"),
 		rel("v6.0.0", "current"),
 		rel("draft", "x", "draft", true),
@@ -541,18 +541,25 @@ func TestSection(t *testing.T) {
 	for _, want := range []string{
 		"### Release notes\n",
 		"<summary>Release notes: actions/checkout v6.0.0 → v7.0.1</summary>\n\n" +
-			"#### [v7.0.1](https://redirect.github.com/o/r/releases/tag/v7.0.1)\n\n" +
+			"#### [v7.0.1](https://redirect.github.com/o/r/releases/tag/v7.0.1): Patch release\n\n" +
+			"[Compare Source](https://github.com/actions/checkout/compare/v7.0.0...v7.0.1)\n\n" +
 			"fix [#1](https://redirect.github.com/actions/checkout/issues/1) by @\u200balice\n\n" +
-			"#### [v7.0.0](https://redirect.github.com/o/r/releases/tag/v7.0.0)\n\nmajor\n\n" +
-			"#### [v6.1.0](https://redirect.github.com/o/r/releases/tag/v6.1.0)\n\nbackport\n\n" +
+			"#### [v7.0.0](https://redirect.github.com/o/r/releases/tag/v7.0.0)\n\n" +
+			"[Compare Source](https://github.com/actions/checkout/compare/v6.1.0...v7.0.0)\n\nmajor\n\n" +
+			"#### [v6.1.0](https://redirect.github.com/o/r/releases/tag/v6.1.0)\n\n" +
+			"[Compare Source](https://github.com/actions/checkout/compare/v6.0.0...v6.1.0)\n\nbackport\n\n" +
 			"[Compare changes](https://github.com/actions/checkout/compare/v6.0.0...v7.0.1)\n\n</details>\n",
-		"<summary>Release notes: github.com/spf13/cobra v1.9.1 → v1.10.2</summary>\n\n#### [v1.10.2](https://redirect.github.com/o/r/releases/tag/v1.10.2)\n\ncobra notes\n\n" +
-			"[Compare changes](https://github.com/spf13/cobra/compare/v1.9.1...v1.10.2)\n\n</details>\n",
+		// One release: its own compare link covers the whole range, so no second one follows.
+		"<summary>Release notes: github.com/spf13/cobra v1.9.1 → v1.10.2</summary>\n\n#### [v1.10.2](https://redirect.github.com/o/r/releases/tag/v1.10.2)\n\n" +
+			"[Compare Source](https://github.com/spf13/cobra/compare/v1.9.1...v1.10.2)\n\ncobra notes\n\n</details>\n",
 		// No releases, but Go module versions are tags: the compare link alone.
 		"<summary>Release notes: k8s.io/api v0.34.0 → v0.35.0</summary>\n\n[Compare changes](https://github.com/kubernetes/api/compare/v0.34.0...v0.35.0)\n\n</details>\n",
-		"#### [sub/v2.1.0](https://redirect.github.com/o/r/releases/tag/sub/v2.1.0)\n\ngitea sub\n\n[Compare changes](https://" + gitHost + "/o/gitea-mod/compare/sub/v2.0.0...sub/v2.1.0)",
+		"#### [sub/v2.1.0](https://redirect.github.com/o/r/releases/tag/sub/v2.1.0)\n\n[Compare Source](https://" + gitHost + "/o/gitea-mod/compare/sub/v2.0.0...sub/v2.1.0)\n\ngitea sub\n\n</details>\n",
 		// An empty body renders only the heading; both tags have releases, so they are linked.
-		"#### [v10.14.0](https://redirect.github.com/o/r/releases/tag/v10.14.0)\n\nfourteen\n\n#### [v10.13.0](https://redirect.github.com/o/r/releases/tag/v10.13.0)\n\n" +
+		"#### [v10.14.0](https://redirect.github.com/o/r/releases/tag/v10.14.0)\n\n" +
+			"[Compare Source](https://github.com/eslint/eslint/compare/v10.13.0...v10.14.0)\n\nfourteen\n\n" +
+			"#### [v10.13.0](https://redirect.github.com/o/r/releases/tag/v10.13.0)\n\n" +
+			"[Compare Source](https://github.com/eslint/eslint/compare/v10.12.0...v10.13.0)\n\n" +
 			"[Compare changes](https://github.com/eslint/eslint/compare/v10.12.0...v10.14.0)",
 	} {
 		if !strings.Contains(got, want) {
@@ -604,8 +611,10 @@ func TestSectionMaven(t *testing.T) {
 	u := dep.Update{Dep: dep.Dep{Datasource: dsMaven, Name: "com.fasterxml.jackson.core:jackson-databind", Version: "2.18.0"}, NewVersion: "2.18.2"}
 	got := n.Section(t.Context(), []dep.Update{u})
 	for _, want := range []string{
-		"#### [jackson-databind-2.18.2](https://redirect.github.com/o/r/releases/tag/jackson-databind-2.18.2)\n\npatch two\n\n" +
-			"#### [v2.18.1](https://redirect.github.com/o/r/releases/tag/v2.18.1)\n\npatch one\n\n",
+		"#### [jackson-databind-2.18.2](https://redirect.github.com/o/r/releases/tag/jackson-databind-2.18.2)\n\n" +
+			"[Compare Source](https://github.com/FasterXML/jackson-databind/compare/v2.18.1...jackson-databind-2.18.2)\n\npatch two\n\n" +
+			"#### [v2.18.1](https://redirect.github.com/o/r/releases/tag/v2.18.1)\n\n" +
+			"[Compare Source](https://github.com/FasterXML/jackson-databind/compare/jackson-databind-2.18.0...v2.18.1)\n\npatch one\n\n",
 		"[Compare changes](https://github.com/FasterXML/jackson-databind/compare/jackson-databind-2.18.0...jackson-databind-2.18.2)",
 	} {
 		if !strings.Contains(got, want) {
@@ -630,8 +639,9 @@ func TestSectionVcpkg(t *testing.T) {
 	u := dep.Update{Dep: dep.Dep{Datasource: dsVcpkg, Name: "fmt", Version: "11.1.4#1"}, NewVersion: "11.2.0#2"}
 	got := n.Section(t.Context(), []dep.Update{u})
 	for _, want := range []string{
-		"#### [11.2.0](https://redirect.github.com/o/r/releases/tag/11.2.0)\n\nminor\n\n",
-		"[Compare changes](https://github.com/fmtlib/fmt/compare/11.1.4...11.2.0)",
+		// The one release carries the compare link over the whole range itself.
+		"#### [11.2.0](https://redirect.github.com/o/r/releases/tag/11.2.0)\n\n" +
+			"[Compare Source](https://github.com/fmtlib/fmt/compare/11.1.4...11.2.0)\n\nminor\n\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("section lacks\n%s\n--- got:\n%s", want, got)
@@ -659,6 +669,59 @@ func TestSectionNoCompareWithoutTags(t *testing.T) {
 	n = f.newNotes(nil, nil, nil)
 	if got := n.Section(t.Context(), []dep.Update{u}); strings.Contains(got, "compare") {
 		t.Errorf("compare link without tags: %q", got)
+	}
+}
+
+// A Go module version is not always a tag: a `+incompatible` version is tagged without that
+// suffix, and a pseudo-version is no tag at all but names the commit it was built from. Both
+// forms used to be compared as tags, which is a 404 on every forge.
+func TestSectionGoRefs(t *testing.T) {
+	f := newForge(t)
+	f.rels["/repos/docker/docker"] = []map[string]any{}
+	f.rels["/repos/foo/bar"] = []map[string]any{}
+	n := f.newNotes(nil, nil, map[string]datasource.Datasource{dsGo: plainSource{}})
+	incompatible := dep.Update{
+		Dep:        dep.Dep{Datasource: dsGo, Name: "github.com/docker/docker", Version: "v28.0.0+incompatible"},
+		NewVersion: "v28.1.0+incompatible",
+	}
+	pseudo := dep.Update{
+		Dep:        dep.Dep{Datasource: dsGo, Name: "github.com/foo/bar", Version: "v0.0.0-20231010120000-abcdef123456"},
+		NewVersion: "v1.0.0",
+	}
+	got := n.Section(t.Context(), []dep.Update{incompatible, pseudo})
+	for _, want := range []string{
+		"[Compare changes](https://github.com/docker/docker/compare/v28.0.0...v28.1.0)",
+		"[Compare changes](https://github.com/foo/bar/compare/abcdef123456...v1.0.0)",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("section lacks %q:\n%s", want, got)
+		}
+	}
+}
+
+// Link answers the source repository a PR body links the dependency's name to.
+func TestLink(t *testing.T) {
+	f := newForge(t)
+	n := f.newNotes(nil, nil, map[string]datasource.Datasource{
+		dsGo:  plainSource{},
+		dsNpm: &fakeSource{repo: "git+https://github.com/eslint/eslint.git"},
+	})
+	for _, tc := range []struct {
+		name string
+		u    dep.Update
+		want string
+	}{
+		{"go module", dep.Update{Dep: dep.Dep{Datasource: dsGo, Name: "github.com/spf13/cobra", Version: "v1.9.1"}, NewVersion: "v1.10.2"},
+			"https://github.com/spf13/cobra"},
+		{"major module path", dep.Update{Dep: dep.Dep{Datasource: dsGo, Name: "github.com/google/go-github/v92", Version: "v92.0.0"},
+			NewName: "github.com/google/go-github/v93", NewVersion: "v93.0.0", Type: dep.Major}, "https://github.com/google/go-github"},
+		{"npm package", dep.Update{Dep: dep.Dep{Datasource: dsNpm, Name: "eslint", Version: "10.12.0"}, NewVersion: "10.14.0"},
+			"https://github.com/eslint/eslint"},
+		{"unknown source", dep.Update{Dep: dep.Dep{Datasource: "crate", Name: "serde", Version: "1.0.0"}, NewVersion: "1.1.0"}, ""},
+	} {
+		if got := n.Link(t.Context(), tc.u); got != tc.want {
+			t.Errorf("%s: Link = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 
@@ -751,7 +814,8 @@ func TestSectionGitLab(t *testing.T) {
 		n := New(srv.Client(), nil, tc.auth, nil, map[string]datasource.Datasource{"gitlab-tags": tags}).WithGitLab([]string{base})
 		got := n.Section(t.Context(), []dep.Update{up})
 		for _, want := range []string{
-			"#### [v1.2.0](https://gl.example/g/sub/p/-/releases/v1.2.0)\n\nfix [!4](" + base + "/g/sub/p/-/merge_requests/4)",
+			"#### [v1.2.0](https://gl.example/g/sub/p/-/releases/v1.2.0)\n\n[Compare Source](" + base +
+				"/g/sub/p/-/compare/v1.1.0...v1.2.0)\n\nfix [!4](" + base + "/g/sub/p/-/merge_requests/4)",
 			"feat [#1](" + base + "/g/sub/p/-/issues/1) by @\u200broot",
 			"[Compare changes](" + base + "/g/sub/p/-/compare/v1.0.0...v1.3.0)",
 		} {

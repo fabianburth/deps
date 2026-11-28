@@ -29,13 +29,14 @@ const (
 // release is what deps keeps of a published release; body is cut to maxBody.
 type release struct {
 	tag, url, body string
-	cut            bool // body was longer than maxBody
+	name           string // the release's title, "" when it has none or it repeats the tag
+	cut            bool   // body was longer than maxBody
 	draft, pre     bool
 }
 
-func newRelease(tag, link, body string, draft, pre bool) release {
+func newRelease(tag, link, name, body string, draft, pre bool) release {
 	body, cut := truncate(strings.TrimSpace(strings.ReplaceAll(body, "\r\n", "\n")), maxBody)
-	return release{tag: tag, url: link, body: body, cut: cut, draft: draft, pre: pre}
+	return release{tag: tag, url: link, name: title(name, tag), body: body, cut: cut, draft: draft, pre: pre}
 }
 
 // releases lists the newest releases of r (one page) once per repository per run.
@@ -63,7 +64,7 @@ func (n *Notes) fetchGitHub(ctx context.Context, r repoRef) ([]release, error) {
 	var rels []release
 	err := n.gh.Notes(ctx, githubapi.Repo{Scheme: "https", Host: r.host, Owner: r.owner, Name: r.name}, githubNotes, func(note githubapi.Note) {
 		if note.Tag != "" {
-			rels = append(rels, newRelease(note.Tag, note.URL, note.Body, note.Draft, note.Prerelease))
+			rels = append(rels, newRelease(note.Tag, note.URL, note.Name, note.Body, note.Draft, note.Prerelease))
 		}
 	})
 	return rels, err
@@ -80,12 +81,13 @@ func (n *Notes) fetchGitea(ctx context.Context, r repoRef) ([]release, error) {
 	}, func(raw struct {
 		TagName    string `json:"tag_name"`
 		HTMLURL    string `json:"html_url"`
+		Name       string `json:"name"`
 		Body       string `json:"body"`
 		Draft      bool   `json:"draft"`
 		Prerelease bool   `json:"prerelease"`
 	},
 	) (release, bool) {
-		return newRelease(raw.TagName, raw.HTMLURL, raw.Body, raw.Draft, raw.Prerelease), raw.TagName != ""
+		return newRelease(raw.TagName, raw.HTMLURL, raw.Name, raw.Body, raw.Draft, raw.Prerelease), raw.TagName != ""
 	})
 }
 
@@ -106,6 +108,7 @@ func (n *Notes) fetchGitLab(ctx context.Context, r repoRef) ([]release, error) {
 		}
 	}, func(raw struct {
 		TagName     string `json:"tag_name"`
+		Name        string `json:"name"`
 		Description string `json:"description"`
 		Upcoming    bool   `json:"upcoming_release"`
 		Links       struct {
@@ -113,7 +116,7 @@ func (n *Notes) fetchGitLab(ctx context.Context, r repoRef) ([]release, error) {
 		} `json:"_links"`
 	},
 	) (release, bool) {
-		return newRelease(raw.TagName, raw.Links.Self, raw.Description, raw.Upcoming, false), raw.TagName != ""
+		return newRelease(raw.TagName, raw.Links.Self, raw.Name, raw.Description, raw.Upcoming, false), raw.TagName != ""
 	})
 }
 

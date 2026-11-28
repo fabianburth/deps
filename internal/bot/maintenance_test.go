@@ -67,7 +67,7 @@ func TestRunLockFileMaintenance(t *testing.T) {
 func TestPRBodyLockFileMaintenance(t *testing.T) {
 	m := dep.Update{Dep: dep.Dep{Manager: cargo.Name, File: "Cargo.toml", Name: "Cargo.lock"}, Type: dep.LockFileMaintenance}
 	body := prBody(t.Context(), Options{}, engine.Group{Updates: []dep.Update{m}}, "abc", "")
-	for _, want := range []string{"| `Cargo.lock` | | | lock file maintenance |\n", "\nLock file maintenance moves every locked dependency"} {
+	for _, want := range []string{"| `Cargo.lock` | `Cargo.toml` | | | lock file maintenance |\n", "\nLock file maintenance moves every locked dependency"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body lacks %q:\n%s", want, body)
 		}

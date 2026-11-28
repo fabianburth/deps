@@ -102,10 +102,12 @@ type Options struct {
 }
 
 // Notes renders release information for PR bodies (implemented by releasenotes.Notes). Age
-// must be safe for concurrent use: prBody looks up the ages of a PR's updates concurrently.
+// and Link must be safe for concurrent use: prBody looks up the ages and source repositories
+// of a PR's updates concurrently.
 type Notes interface {
 	Section(ctx context.Context, ups []dep.Update) string
 	Age(ctx context.Context, u dep.Update) string
+	Link(ctx context.Context, u dep.Update) string
 }
 
 // Action statuses.
@@ -1441,30 +1443,36 @@ func prBody(ctx context.Context, o Options, grp engine.Group, fp, input string) 
 	if grp.Header != "" {
 		w.put(grp.Header+"\n\n", prBodyMore)
 	}
-	var ages []string
-	head := "| File | From | To | Type |\n|---|---|---|---|\n"
+	var ages, links []string
+	head := "| Dependency | File | From | To | Type |\n|---|---|---|---|---|\n"
 	if notes != nil {
-		head = "| File | From | To | Type | Age |\n|---|---|---|---|---|\n"
-		// Each Age may be a registry request; look them up concurrently.
-		ages = make([]string, len(ups))
+		head = "| Dependency | File | From | To | Type | Age |\n|---|---|---|---|---|---|\n"
+		// Each Age and each source repository may be a registry request; look them up
+		// concurrently.
+		ages, links = make([]string, len(ups)), make([]string, len(ups))
 		var wg sync.WaitGroup
 		for i, u := range ups {
 			wg.Go(func() { ages[i] = notes.Age(ctx, u) })
+			wg.Go(func() { links[i] = notes.Link(ctx, u) })
 		}
 		wg.Wait()
 	}
 	rows := make([]string, len(ups))
 	for i, u := range ups {
 		var r strings.Builder
+		name := "`" + mdCell(u.Dep.Name) + "`"
+		if len(links) > 0 && links[i] != "" {
+			name = "[" + name + "](" + links[i] + ")"
+		}
 		if u.Maintenance() {
-			fmt.Fprintf(&r, "| `%s` | | | lock file maintenance |", u.Dep.Name)
+			fmt.Fprintf(&r, "| %s | `%s` | | | lock file maintenance |", name, mdCell(u.Dep.File))
 		} else {
 			from, to := u.FromTo()
 			typ := string(u.Type)
 			if u.Lockfile {
 				typ += " (lockfile)"
 			}
-			fmt.Fprintf(&r, "| `%s:%d` | `%s` | `%s` | %s |", u.Dep.File, u.Dep.Line, from, to, typ)
+			fmt.Fprintf(&r, "| %s | `%s:%d` | `%s` | `%s` | %s |", name, mdCell(u.Dep.File), u.Dep.Line, mdCell(from), mdCell(to), typ)
 		}
 		if notes != nil {
 			fmt.Fprintf(&r, " %s |", ages[i])
@@ -1493,6 +1501,9 @@ func prBody(ctx context.Context, o Options, grp engine.Group, fp, input string) 
 	w.text(tail)
 	return w.b.String()
 }
+
+// mdCell escapes what would end a markdown table cell.
+func mdCell(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
 
 // prTail renders the end of a PR body, which is written whatever the size budget: the line
 // linking the workflow run writing it, a rule, the unticked rebaseCheckbox and the markers

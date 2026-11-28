@@ -15,6 +15,7 @@ import (
 	"html"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -32,6 +33,7 @@ import (
 const (
 	maxBody    = 2 << 10  // bytes per release body
 	maxSection = 40 << 10 // bytes per Section
+	titleMax   = 120      // bytes per release title
 	timeout    = 30 * time.Second
 	omitted    = "\n_Further release notes omitted (size limit)._\n"
 )
@@ -97,6 +99,26 @@ func (n *Notes) Age(ctx context.Context, u dep.Update) string {
 		ago = fmt.Sprintf("%d days ago", days)
 	}
 	return "released " + t.UTC().Format(time.DateOnly) + " (" + ago + ")"
+}
+
+// Link returns the web URL of the source repository u's dependency is published from, "" when
+// it is unknown. It resolves the repository the same way Section does, so a dependency whose
+// release notes are rendered costs no extra lookup. A module path update asks about the new
+// path (the same repository), a replacement about the package the row names, the old one.
+func (n *Notes) Link(ctx context.Context, u dep.Update) string {
+	d := u.Dep
+	if u.NewName != "" && u.Type != dep.Replacement {
+		d.Name = u.NewName
+	}
+	ref := u.NewVersion
+	if d.Datasource == dsDocker && u.NewDigest != "" && ref == d.Version {
+		ref = u.NewDigest // a digest update reads the manifest, as block does
+	}
+	r, ok := n.resolve(ctx, d, ref)
+	if !ok {
+		return ""
+	}
+	return r.web()
 }
 
 // item is one dependency of a Section: the lowest current and the highest new version over
@@ -275,14 +297,34 @@ func (n *Notes) block(ctx context.Context, it item) block {
 		}
 	}
 	slices.SortStableFunc(sel, func(a, b picked) int { return compare(b.v, a.v) })
-	for _, p := range sel {
-		b.entries = append(b.entries, entry(p.rel, r))
-	}
 	// The project of a Go module on GitLab is a guess (see goRepo): link only one whose
 	// release list was found.
 	guessed := it.d.Datasource == dsGo && r.kind == gitlab && err != nil
-	if fromTag, toTag, ok := n.tagsFor(ctx, it.d, r, rels, vers, it.from, it.to); ok && !guessed {
-		b.compare = r.compare(fromTag, toTag)
+	fromTag, toTag, okTags := n.tagsFor(ctx, it.d, r, rels, vers, it.from, it.to)
+	whole := ""
+	if okTags && !guessed {
+		whole = r.compare(fromTag, toTag)
+	}
+	// Each release is compared with the one below it (Renovate's "Compare Source"), the
+	// oldest with the version the update starts at. The link over the whole range is left
+	// out when a release already carries it.
+	covered := false
+	for i, p := range sel {
+		prev := fromTag
+		if i+1 < len(sel) {
+			prev = sel[i+1].rel.tag
+		} else if !okTags || guessed {
+			prev = ""
+		}
+		link := ""
+		if prev != "" && prev != p.rel.tag {
+			link = r.compare(prev, p.rel.tag)
+			covered = covered || link == whole
+		}
+		b.entries = append(b.entries, entry(p.rel, r, link))
+	}
+	if !covered {
+		b.compare = whole
 	}
 	return b
 }
@@ -330,15 +372,17 @@ type tagVer struct {
 	ok bool
 }
 
-// tagsFor returns the tags of versions from and to in r, ok when both exist: Go module
-// versions are tags by definition, git-tags and gitlab-releases/gitlab-tags versions are tag
-// names (or extracted from them) when the tag exists (in the git-tags, resp. gitlab-tags
-// list: a gitlab-releases version may start at a tag without a release), and others must
-// have a release. vers are the parsed tags of rels.
+// tagsFor returns the refs of versions from and to in r, ok when both exist: Go module
+// versions name a tag or, as a pseudo-version, a commit (goRef), git-tags and
+// gitlab-releases/gitlab-tags versions are tag names (or extracted from them) when the tag
+// exists (in the git-tags, resp. gitlab-tags list: a gitlab-releases version may start at a
+// tag without a release), and others must have a release. vers are the parsed tags of rels.
 func (n *Notes) tagsFor(ctx context.Context, d dep.Dep, r repoRef, rels []release, vers []tagVer, from, to string) (string, string, bool) {
 	switch d.Datasource {
 	case dsGo:
-		return r.tagPrefix + from, r.tagPrefix + to, true
+		fromRef, okF := goRef(r.tagPrefix, from)
+		toRef, okT := goRef(r.tagPrefix, to)
+		return fromRef, toRef, okF && okT
 	case dsGitTags, forgeds.GitLabReleases, forgeds.GitLabTags:
 		ds := n.sources[dsGitTags]
 		if d.Datasource != dsGitTags {
@@ -385,8 +429,28 @@ func (n *Notes) tagsFor(ctx context.Context, d dep.Dep, r repoRef, rels []releas
 	return fromTag, toTag, okF && okT
 }
 
-// entry renders one release: a heading linking to it and its sanitized, cut body.
-func entry(rel release, r repoRef) string {
+// goPseudo matches the commit of a Go pseudo-version, which names no tag:
+// `v0.0.0-20231010120000-abcdef123456`, `v1.2.3-0.20231010120000-abcdef123456`.
+var goPseudo = regexp.MustCompile(`-\d{14}-([0-9a-f]{12})$`)
+
+// goRef returns the git ref a Go module version names: the commit of a pseudo-version (not a
+// tag, so prefix does not apply), and otherwise the version under the module's tag prefix,
+// without the `+incompatible` suffix a repository that has no go.mod never carries in its
+// tag. ok is false for a version that names no ref.
+func goRef(prefix, v string) (string, bool) {
+	if m := goPseudo.FindStringSubmatch(v); m != nil {
+		return m[1], true
+	}
+	v = strings.TrimSuffix(v, "+incompatible")
+	if v == "" {
+		return "", false
+	}
+	return prefix + v, true
+}
+
+// entry renders one release: a heading linking to it, with its title and the link comparing
+// it with the release below it (compare, "" when there is none), and its sanitized, cut body.
+func entry(rel release, r repoRef, compare string) string {
 	var b strings.Builder
 	b.WriteString("#### ")
 	if rel.url != "" {
@@ -394,12 +458,32 @@ func entry(rel release, r repoRef) string {
 	} else {
 		b.WriteString(rel.tag)
 	}
+	if rel.name != "" {
+		b.WriteString(": " + sanitize(rel.name, r))
+	}
 	b.WriteString("\n\n")
+	if compare != "" {
+		b.WriteString("[Compare Source](" + compare + ")\n\n")
+	}
 	if body := cutBody(sanitize(rel.body, r), rel.cut); body != "" {
 		b.WriteString(body)
 		b.WriteString("\n\n")
 	}
 	return b.String()
+}
+
+// title returns the title to show for a release named name tagged tag: one line of at most
+// titleMax bytes, and "" when the name is blank or only repeats the tag (a release named
+// after its own tag, as GitHub's "Draft a new release" and most release tools write it).
+func title(name, tag string) string {
+	name = strings.Join(strings.Fields(name), " ")
+	bare := strings.TrimPrefix(tag, "v")
+	if name == "" || name == tag || name == bare || name == "v"+bare ||
+		strings.EqualFold(name, "release "+tag) || strings.EqualFold(name, "release "+bare) {
+		return ""
+	}
+	s, _ := truncate(name, titleMax)
+	return s
 }
 
 // render assembles the blocks within maxSection; blocks without notes or link are dropped.
