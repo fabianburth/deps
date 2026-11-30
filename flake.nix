@@ -8,23 +8,23 @@
     let
       # The release binaries per Nix system. deps' nix manager moves the urls, hashes and the
       # version to each new release in one pull request.
-      version = "0.19.0";
+      version = "0.20.0";
       downloads = {
         x86_64-linux = {
-          url = "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_linux_amd64.tar.xz";
-          hash = "sha256-Xm+bGUz0UxQhThJR9J9cVRR8sjnjKorHAC3gD75H6No=";
+          url = "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_linux_amd64.tar.xz";
+          hash = "sha256-FCwVCBr688k/C7p/s4GqyEKNtE3wTnHnS2LB0oSxF5s=";
         };
         aarch64-linux = {
-          url = "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_linux_arm64.tar.xz";
-          hash = "sha256-STNU3wgXgK7wqgejZyu7LLaDfD/hnG2KZ8ypoGtEhkk=";
+          url = "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_linux_arm64.tar.xz";
+          hash = "sha256-JaJhbfGTfeIa1h67KjgXFNiOpTlPCKyzIf2gzq4Lr+k=";
         };
         x86_64-darwin = {
-          url = "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_darwin_amd64.tar.xz";
-          hash = "sha256-sZGNvFCoyJUiIPx5d7EVgexYK6d1e4KSIB/SC9cESPs=";
+          url = "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_darwin_amd64.tar.xz";
+          hash = "sha256-U1S3UVYdGg7xXCd8eFgWqKqJZvY1dMuc+272t0C1KCI=";
         };
         aarch64-darwin = {
-          url = "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_darwin_arm64.tar.xz";
-          hash = "sha256-LBlml6BZiySRwDN/lvwx3JKWvhuyiKOWtqzIWNd2PWc=";
+          url = "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_darwin_arm64.tar.xz";
+          hash = "sha256-xWlxEqAS249iVS3iSswT9rZUD1W+f/3zTcdjaZNU6Xo=";
         };
       };
       systems = builtins.attrNames downloads;

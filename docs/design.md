@@ -1152,7 +1152,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: https://github.com/open-component-model/deps@v0.19.0   # or ./ inside this repo
+      - uses: https://github.com/open-component-model/deps@v0.20.0   # or ./ inside this repo
 ```
 
 If the job token cannot push or open PRs, or cannot read private action repos, store a PAT as a secret. Pass it to both `actions/checkout` (`token:`) and the action (`token:`).
@@ -1161,7 +1161,7 @@ Lockfile regeneration needs the package manager: the binary on `PATH`, else `npx
 
 ### GitHub workflow
 
-Either use the action, `uses: open-component-model/deps@v0.19.0` (the defaults download the binary from its releases), or download the binary directly (no Go needed):
+Either use the action, `uses: open-component-model/deps@v0.20.0` (the defaults download the binary from its releases), or download the binary directly (no Go needed):
 
 ```yaml
 on:

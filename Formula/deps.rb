@@ -2,28 +2,28 @@
 class Deps < Formula
   desc "Renovate-style dependency update pull requests from one static binary"
   homepage "https://github.com/open-component-model/deps"
-  version "0.19.0"
+  version "0.20.0"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
-      url "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_darwin_arm64.tar.xz"
-      sha256 "2c196697a0598b2491c0337f96fc31dc9296be1bb288a396b6acc858d7763d67"
+      url "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_darwin_arm64.tar.xz"
+      sha256 "c5697112a012db8f62552de24acc13f6b6540f55be7ffdf34dc763699354e97a"
     end
     on_intel do
-      url "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_darwin_amd64.tar.xz"
-      sha256 "b1918dbc50a8c8952220fc7977b11581ec582ba7757b8292201fd20bd70448fb"
+      url "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_darwin_amd64.tar.xz"
+      sha256 "5354b751561d1a0ef15c277c785816a8aa8966f63574cb9cfb6ef6b740b52822"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_linux_arm64.tar.xz"
-      sha256 "493354df081780aef0aa07a3672bbb2cb6837c3fe19c6d8a67cca9a06b448649"
+      url "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_linux_arm64.tar.xz"
+      sha256 "25a2616df1937de21ad61ebb2a381714d88ea5394f08acb321fda0ceae0bafe9"
     end
     on_intel do
-      url "https://github.com/open-component-model/deps/releases/download/v0.19.0/deps_linux_amd64.tar.xz"
-      sha256 "5e6f9b194cf45314214e1251f49f5c55147cb239e32a8ac7002de00fbe47e8da"
+      url "https://github.com/open-component-model/deps/releases/download/v0.20.0/deps_linux_amd64.tar.xz"
+      sha256 "142c15081afaf3c93f0bba7fb381aac8428db44df04e71e74b62c1d284b1179b"
     end
   end
 
