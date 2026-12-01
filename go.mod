@@ -13,7 +13,7 @@ require (
 	github.com/oras-project/oras-go/v3 v3.0.0
 	github.com/pandatix/go-cvss v0.6.4
 	github.com/recolabs/gnata v0.6.3
-	github.com/ulikunitz/xz v0.5.17
+	github.com/ulikunitz/xz v0.5.18
 	github.com/urfave/cli/v3 v3.14.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/mod v0.43.0
