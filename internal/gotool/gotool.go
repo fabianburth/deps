@@ -289,10 +289,10 @@ func writeOverlay(tmp, dir string, files map[string][]byte) (string, error) {
 // or `go work vendor` where modules are vendored. Imports, when set, memoizes the import
 // digests ScopeInputs computes for one run (nil computes them anew). Process skips an update
 // whose tidy moves a require from a release onto a pseudo-version (releasesToPseudo) unless
-// AllowPseudo is set (gomod.keepReleases: false).
+// AllowReleaseToPseudo is set (gomod.keepReleases: false).
 type Tidier struct {
-	Imports     *ImportCache
-	AllowPseudo bool
+	Imports              *ImportCache
+	AllowReleaseToPseudo bool
 }
 
 // Scope is the module directory: every go.mod is post-processed on its own, together with
@@ -461,11 +461,11 @@ func (t Tidier) moduleInputs(root, dir string) (paths, digests []string, err err
 // -o <tmp>/vendor`); the result holds the vendor files that changed. In the scope of a
 // vendoring workspace, every patched go.mod is tidied in its module directory, then
 // `go work vendor -o <tmp>/vendor` runs in the workspace with the tidied files as overlay.
-// Unless AllowPseudo is set, a tidy that moves a require of a patched go.mod from a release
+// Unless AllowReleaseToPseudo is set, a tidy that moves a require of a patched go.mod from a release
 // onto a pseudo-version is a *dep.SkipError.
 func (t Tidier) Process(ctx context.Context, dir string, manifests, files map[string][]byte) (map[string][]byte, error) {
 	if vendoredWorkspace(dir) {
-		return processWorkspace(ctx, dir, manifests, files, !t.AllowPseudo)
+		return processWorkspace(ctx, dir, manifests, files, !t.AllowReleaseToPseudo)
 	}
 	mod, ok := manifests["go.mod"]
 	if !ok {
@@ -481,7 +481,7 @@ func (t Tidier) Process(ctx context.Context, dir string, manifests, files map[st
 		}
 	}
 	out := map[string][]byte{}
-	if err := processModule(ctx, dir, "", mod, files["go.sum"], overlay, gomod.Vendors(dir), !t.AllowPseudo, out); err != nil {
+	if err := processModule(ctx, dir, "", mod, files["go.sum"], overlay, gomod.Vendors(dir), !t.AllowReleaseToPseudo, out); err != nil {
 		return nil, err
 	}
 	return out, nil

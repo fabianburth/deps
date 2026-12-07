@@ -15,7 +15,7 @@ import (
 
 // TestTidyKeepsReleases bumps an untagged module (exp) to a commit that requires an untagged
 // commit of a module the go.mod requires at a release (tools): tidy moves tools onto the
-// pseudo-version, so the update is skipped unless AllowPseudo is set.
+// pseudo-version, so the update is skipped unless AllowReleaseToPseudo is set.
 func TestTidyKeepsReleases(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not in PATH")
@@ -62,12 +62,12 @@ func TestTidyKeepsReleases(t *testing.T) {
 		t.Errorf("drags tools: %v, want skip %q", err, want)
 	}
 
-	out, err := tidy(Tidier{AllowPseudo: true}, expDrags)
+	out, err := tidy(Tidier{AllowReleaseToPseudo: true}, expDrags)
 	if err != nil {
-		t.Fatalf("AllowPseudo: %v", err)
+		t.Fatalf("AllowReleaseToPseudo: %v", err)
 	}
 	if m := string(out["go.mod"]); !strings.Contains(m, "example.com/tools "+toolsPseudo) {
-		t.Errorf("AllowPseudo go.mod:\n%s", m)
+		t.Errorf("AllowReleaseToPseudo go.mod:\n%s", m)
 	}
 
 	if _, err := tidy(Tidier{}, expOld); err != nil {
