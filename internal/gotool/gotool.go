@@ -465,7 +465,7 @@ func (t Tidier) moduleInputs(root, dir string) (paths, digests []string, err err
 // onto a pseudo-version is a *dep.SkipError.
 func (t Tidier) Process(ctx context.Context, dir string, manifests, files map[string][]byte) (map[string][]byte, error) {
 	if vendoredWorkspace(dir) {
-		return processWorkspace(ctx, dir, manifests, files, !t.AllowReleaseToPseudo)
+		return t.processWorkspace(ctx, dir, manifests, files)
 	}
 	mod, ok := manifests["go.mod"]
 	if !ok {
@@ -481,7 +481,7 @@ func (t Tidier) Process(ctx context.Context, dir string, manifests, files map[st
 		}
 	}
 	out := map[string][]byte{}
-	if err := processModule(ctx, dir, "", mod, files["go.sum"], overlay, gomod.Vendors(dir), !t.AllowReleaseToPseudo, out); err != nil {
+	if err := t.processModule(ctx, dir, "", mod, files["go.sum"], overlay, gomod.Vendors(dir), out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -489,9 +489,9 @@ func (t Tidier) Process(ctx context.Context, dir string, manifests, files map[st
 
 // processModule tidies the module in dir and, when vendor is set, vendors it, adding go.mod,
 // go.sum and the changed vendor files to out under prefix (the module directory relative to
-// the scope, "" or ending in "/"). With keepReleases, a tidy that moves a require of mod from a
-// release onto a pseudo-version is a *dep.SkipError.
-func processModule(ctx context.Context, dir, prefix string, mod, sum []byte, overlay map[string][]byte, vendor, keepReleases bool, out map[string][]byte) error {
+// the scope, "" or ending in "/"). Unless AllowReleaseToPseudo is set, a tidy that moves a
+// require of mod from a release onto a pseudo-version is a *dep.SkipError.
+func (t Tidier) processModule(ctx context.Context, dir, prefix string, mod, sum []byte, overlay map[string][]byte, vendor bool, out map[string][]byte) error {
 	tmp, err := os.MkdirTemp("", "deps-tidy-*")
 	if err != nil {
 		return err
@@ -501,7 +501,7 @@ func processModule(ctx context.Context, dir, prefix string, mod, sum []byte, ove
 	if err != nil {
 		return err
 	}
-	if keepReleases {
+	if !t.AllowReleaseToPseudo {
 		skip, err := releaseSkip(ctx, dir, mod, newMod, sum)
 		if err != nil {
 			return fmt.Errorf("compare the requires of go.mod in %s: %w", dir, err)
@@ -537,8 +537,8 @@ func compareModuleDirs(a, b string) int {
 // go.mod files of its modules and the .go files of those, by slash path relative to dir;
 // files holds the modules' go.sum files. Each patched module is tidied (and vendored when it
 // has its own vendor/modules.txt), then `go work vendor` regenerates the workspace's vendor
-// directory with GOWORK set to the go.work and the results as overlay. keepReleases is processModule's.
-func processWorkspace(ctx context.Context, dir string, manifests, files map[string][]byte, keepReleases bool) (map[string][]byte, error) {
+// directory with GOWORK set to the go.work and the results as overlay.
+func (t Tidier) processWorkspace(ctx context.Context, dir string, manifests, files map[string][]byte) (map[string][]byte, error) {
 	var mods []string
 	for rel := range manifests {
 		if path.Base(rel) == "go.mod" {
@@ -573,7 +573,7 @@ func processWorkspace(ctx context.Context, dir string, manifests, files map[stri
 		mdir := filepath.Join(dir, filepath.FromSlash(m))
 		// The workspace's vendor directory is not the root module's own.
 		vendor := m != "." && gomod.Vendors(mdir)
-		if err := processModule(ctx, mdir, prefix, manifests[prefix+"go.mod"], files[prefix+"go.sum"], overlays[m], vendor, keepReleases, out); err != nil {
+		if err := t.processModule(ctx, mdir, prefix, manifests[prefix+"go.mod"], files[prefix+"go.sum"], overlays[m], vendor, out); err != nil {
 			return nil, err
 		}
 		wsOverlay[prefix+"go.mod"], wsOverlay[prefix+"go.sum"] = out[prefix+"go.mod"], out[prefix+"go.sum"]
@@ -620,7 +620,7 @@ func relTo(base, p string) string {
 // conflict, is split in halves and retried on the result of the first half, so only a module
 // whose upgrade conflicts on its own keeps its version. It returns go.mod and go.sum when
 // they changed; without go.sum or indirect requirements it does nothing.
-func (Tidier) Maintain(ctx context.Context, dir string, files map[string][]byte) (map[string][]byte, error) {
+func (t Tidier) Maintain(ctx context.Context, dir string, files map[string][]byte) (map[string][]byte, error) {
 	sum, ok := files["go.sum"]
 	if !ok {
 		return nil, nil
@@ -659,8 +659,10 @@ func (Tidier) Maintain(ctx context.Context, dir string, files map[string][]byte)
 		return nil, err
 	}
 	out := map[string][]byte{}
-	// Lock file maintenance moves indirect requires on purpose: no release guard.
-	if err := processModule(ctx, dir, "", upMod, upSum, nil, gomod.Vendors(dir), false, out); err != nil {
+	// Lock file maintenance moves indirect requires on purpose: no release check.
+	m := t
+	m.AllowReleaseToPseudo = true
+	if err := m.processModule(ctx, dir, "", upMod, upSum, nil, gomod.Vendors(dir), out); err != nil {
 		return nil, err
 	}
 	if bytes.Equal(out["go.mod"], mod) {
