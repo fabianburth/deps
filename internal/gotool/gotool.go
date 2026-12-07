@@ -489,9 +489,9 @@ func (t Tidier) Process(ctx context.Context, dir string, manifests, files map[st
 
 // processModule tidies the module in dir and, when vendor is set, vendors it, adding go.mod,
 // go.sum and the changed vendor files to out under prefix (the module directory relative to
-// the scope, "" or ending in "/"). With guard, a tidy that moves a require of mod from a
+// the scope, "" or ending in "/"). With keepReleases, a tidy that moves a require of mod from a
 // release onto a pseudo-version is a *dep.SkipError.
-func processModule(ctx context.Context, dir, prefix string, mod, sum []byte, overlay map[string][]byte, vendor, guard bool, out map[string][]byte) error {
+func processModule(ctx context.Context, dir, prefix string, mod, sum []byte, overlay map[string][]byte, vendor, keepReleases bool, out map[string][]byte) error {
 	tmp, err := os.MkdirTemp("", "deps-tidy-*")
 	if err != nil {
 		return err
@@ -501,13 +501,12 @@ func processModule(ctx context.Context, dir, prefix string, mod, sum []byte, ove
 	if err != nil {
 		return err
 	}
-	if guard {
-		parts, err := releasesToPseudo(mod, newMod)
+	if keepReleases {
+		skip, err := releaseSkip(ctx, dir, mod, newMod, sum)
 		if err != nil {
-			return inDir("go mod tidy", dir, err)
+			return fmt.Errorf("compare the requires of go.mod in %s: %w", dir, err)
 		}
-		if len(parts) > 0 {
-			skip := &dep.SkipError{Reason: strings.Join(parts, "; ")}
+		if skip != nil {
 			slog.InfoContext(ctx, "go mod tidy: a require moves from a release to a pseudo-version", "dir", dir, "reason", skip.Reason)
 			return skip
 		}
@@ -538,8 +537,8 @@ func compareModuleDirs(a, b string) int {
 // go.mod files of its modules and the .go files of those, by slash path relative to dir;
 // files holds the modules' go.sum files. Each patched module is tidied (and vendored when it
 // has its own vendor/modules.txt), then `go work vendor` regenerates the workspace's vendor
-// directory with GOWORK set to the go.work and the results as overlay. guard is processModule's.
-func processWorkspace(ctx context.Context, dir string, manifests, files map[string][]byte, guard bool) (map[string][]byte, error) {
+// directory with GOWORK set to the go.work and the results as overlay. keepReleases is processModule's.
+func processWorkspace(ctx context.Context, dir string, manifests, files map[string][]byte, keepReleases bool) (map[string][]byte, error) {
 	var mods []string
 	for rel := range manifests {
 		if path.Base(rel) == "go.mod" {
@@ -574,7 +573,7 @@ func processWorkspace(ctx context.Context, dir string, manifests, files map[stri
 		mdir := filepath.Join(dir, filepath.FromSlash(m))
 		// The workspace's vendor directory is not the root module's own.
 		vendor := m != "." && gomod.Vendors(mdir)
-		if err := processModule(ctx, mdir, prefix, manifests[prefix+"go.mod"], files[prefix+"go.sum"], overlays[m], vendor, guard, out); err != nil {
+		if err := processModule(ctx, mdir, prefix, manifests[prefix+"go.mod"], files[prefix+"go.sum"], overlays[m], vendor, keepReleases, out); err != nil {
 			return nil, err
 		}
 		wsOverlay[prefix+"go.mod"], wsOverlay[prefix+"go.sum"] = out[prefix+"go.mod"], out[prefix+"go.sum"]
