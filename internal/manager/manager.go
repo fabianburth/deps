@@ -33,6 +33,9 @@ type Env struct {
 	// SkipGomodImportPaths turns off major module path updates of go.mod requirements
 	// (config gomod.updateImportPaths: false); false = on.
 	SkipGomodImportPaths bool
+	// AllowGomodPseudoRequires lets an update through whose go mod tidy moves a require from
+	// a release onto a pseudo-version (config gomod.keepReleases: false); false = skipped.
+	AllowGomodPseudoRequires bool
 	// ComposerIgnorePlatformReqs are the platform requirements composer update ignores
 	// (config composer.ignorePlatformReqs); nil = the composer.Locker default, empty = none.
 	ComposerIgnorePlatformReqs []string

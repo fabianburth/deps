@@ -128,6 +128,7 @@ customDatasources:
   - [`terraform.defaultRegistry`](#terraformdefaultregistry)
 - [`gomod`](#gomod)
   - [`gomod.updateImportPaths`](#gomodupdateimportpaths)
+  - [`gomod.keepReleases`](#gomodkeepreleases)
 - [`gitlabci`](#gitlabci)
   - [`gitlabci.url`](#gitlabciurl)
 - [`composer`](#composer)
@@ -1023,6 +1024,13 @@ Go majors from v2 on live under their own module path (`github.com/google/go-git
 gomod:
   updateImportPaths: false
 ```
+
+### `gomod.keepReleases`
+
+Skip an update (apply, run) when go mod tidy moves another require from a release onto a pseudo-version (an untagged commit), e.g. a digest update of an untagged module that requires an unreleased commit of a module this go.mod requires at a release. run reports its PR group as `skipped: update cannot be applied`. false lets such updates through. Lock file maintenance is not checked.
+
+- **Type:** boolean
+- **Default:** `true`
 
 ## `gitlabci`
 
